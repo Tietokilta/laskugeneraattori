@@ -504,10 +504,7 @@ async fn reject_malformed_json() {
         .multipart(form)
         .await;
 
-    assert!(
-        response.status_code().is_client_error() || response.status_code().is_server_error(),
-        "Expected error response for malformed JSON"
-    );
+    response.assert_status(StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]

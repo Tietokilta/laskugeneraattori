@@ -27,9 +27,14 @@ impl TryFromChunks for Invoice {
         chunks: impl Stream<Item = Result<Bytes, TypedMultipartError>> + Send + Sync + Unpin,
         metadata: FieldMetadata,
     ) -> Result<Self, TypedMultipartError> {
+        let field_name = metadata.name.clone().unwrap_or_default();
         let bytes = Bytes::try_from_chunks(chunks, metadata).await?;
 
-        serde_json::from_slice(&bytes).map_err(|e| TypedMultipartError::Other { source: e.into() })
+        serde_json::from_slice(&bytes).map_err(|e| TypedMultipartError::WrongFieldType {
+            field_name,
+            wanted_type: "Invoice".into(),
+            source: e.into(),
+        })
     }
 }
 
