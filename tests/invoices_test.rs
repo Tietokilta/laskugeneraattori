@@ -504,8 +504,23 @@ async fn reject_malformed_json() {
         .multipart(form)
         .await;
 
-    assert!(
-        response.status_code().is_client_error() || response.status_code().is_server_error(),
-        "Expected error response for malformed JSON"
-    );
+    response.assert_status(StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn iban_whitespace_is_stripped() {
+    let server = create_test_server().await;
+    let mut invoice = valid_invoice_json();
+    invoice["bank_account_number"] = serde_json::json!(" FI21 12345600\t000785 ");
+    let form = create_invoice_form(&invoice);
+
+    let response = server
+        .post("/invoices")
+        .add_header(TEST_IP_HEADER, TEST_IP)
+        .multipart(form)
+        .await;
+
+    response.assert_status(StatusCode::CREATED);
+    let response_json: Value = response.json();
+    assert_eq!(response_json["bank_account_number"], "FI2112345600000785");
 }

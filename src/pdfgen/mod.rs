@@ -280,6 +280,11 @@ impl DocumentBuilder {
 
         value["cost_pool_name"] = self.invoice.cost_pool_name.clone().into();
 
+        // Print the IBAN in groups of four for readability
+        if let Ok(iban) = self.invoice.bank_account_number.parse::<iban::Iban>() {
+            value["bank_account_number"] = iban.to_string().into();
+        }
+
         serde_json::from_str(&value.to_string())
             .expect("BUG: failed to deserialize into typst::Value")
     }

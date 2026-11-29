@@ -27,10 +27,22 @@ impl TryFromChunks for Invoice {
         chunks: impl Stream<Item = Result<Bytes, TypedMultipartError>> + Send + Sync + Unpin,
         metadata: FieldMetadata,
     ) -> Result<Self, TypedMultipartError> {
+        let field_name = metadata.name.clone().unwrap_or_default();
         let bytes = Bytes::try_from_chunks(chunks, metadata).await?;
 
-        serde_json::from_slice(&bytes).map_err(|e| TypedMultipartError::Other { source: e.into() })
+        serde_json::from_slice(&bytes).map_err(|e| TypedMultipartError::WrongFieldType {
+            field_name,
+            wanted_type: "Invoice".into(),
+            source: e.into(),
+        })
     }
+}
+
+/// The IBAN parser only accepts the electronic format or strict groups of four, so drop any
+/// whitespace users paste in
+fn strip_whitespace<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let s: String = serde::Deserialize::deserialize(deserializer)?;
+    Ok(s.split_whitespace().collect())
 }
 
 fn is_valid_iban(value: &str, _: &()) -> garde::Result {
@@ -96,6 +108,7 @@ pub struct Invoice {
     pub address: Address,
     /// The recipient's bank account number, must be a valid iban bank account number
     #[garde(length(chars, max = 128), custom(is_valid_iban))]
+    #[serde(deserialize_with = "strip_whitespace")]
     pub bank_account_number: String,
     /// The subject of the invoice, at least 1 character and at most 128 characters long
     #[garde(length(chars, min = 1, max = 128))]
