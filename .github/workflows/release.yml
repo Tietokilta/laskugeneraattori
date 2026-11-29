@@ -1,0 +1,71 @@
+name: Release
+# Everything that ships from main: run the checks, then build and push the
+# Docker image and deploy it to Azure. A published GitHub release does the
+# same and also tags the image with the release version.
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  docker_tag_prefix: ghcr.io/tietokilta
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  docker-push:
+    needs: [checks]
+    name: Push Docker image to GitHub Packages
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: |
+            max-jobs = auto
+      # Restores the Rust dependencies saved by the checks job; this job never saves.
+      - name: Restore Nix store cache
+        uses: nix-community/cache-nix-action/restore@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+      - name: Build Docker image
+        run: cp "$(nix build .#docker --no-link --print-out-paths)" image.tar.gz
+      - name: Push image
+        env:
+          CREDS: ${{ github.repository_owner }}:${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAGS="sha-$GITHUB_SHA"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then TAGS+=" latest"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAGS+=" $GITHUB_REF_NAME ${GITHUB_REF_NAME%.*}"; fi
+          for TAG in $TAGS; do
+            skopeo copy --dest-creds "$CREDS" docker-archive:image.tar.gz "docker://$docker_tag_prefix/laskugeneraattori:$TAG"
+          done
+
+  deploy:
+    name: Deploy to Azure
+    runs-on: ubuntu-latest
+    needs: docker-push
+    permissions:
+      # Azure login uses OIDC
+      id-token: write
+      contents: read
+    steps:
+      - name: Login via Azure CLI
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: tikweb-invoice-generator-prod
+          images: "${{ env.docker_tag_prefix }}/laskugeneraattori:sha-${{ github.sha }}"
