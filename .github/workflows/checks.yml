@@ -1,0 +1,58 @@
+name: Checks
+# Runs the formatting and Nix checks on pull requests. release.yml also calls
+# it, so everything that ships from main has passed the same checks first.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  formatting:
+    name: Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: nixbuild/nix-quick-install-action@v35
+      - name: Check formatting
+        run: nix build .#checks.x86_64-linux.formatting --print-build-logs
+
+  checks:
+    name: Nix Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: nixbuild/nix-quick-install-action@v35
+        with:
+          nix_conf: |
+            max-jobs = auto
+      # The cache holds only the compiled Rust dependencies (see `.#deps`).
+      # Everything else is fetched from cache.nixos.org, which is faster than
+      # restoring it from the Actions cache.
+      - name: Restore Nix store cache
+        id: cache
+        uses: nix-community/cache-nix-action/restore@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+      - name: Build dependencies
+        id: deps
+        # The out-link is a GC root, so the dependencies survive the GC below
+        run: nix build .#deps --out-link deps --print-build-logs
+      - name: Build, Clippy and Tests
+        run: |
+          nix build --no-link --print-build-logs \
+            .#checks.x86_64-linux.laskugeneraattori \
+            .#checks.x86_64-linux.laskugeneraattori-clippy \
+            .#checks.x86_64-linux.laskugeneraattori-test
+      # Save even if the checks fail, as long as the dependencies built. Not for Renovate PRs:
+      # every one of them changes a lock file, so its cache would be a one-off entry that only
+      # that PR can restore. They still restore main's cache.
+      - name: Save Nix store cache
+        if: always() && steps.deps.outcome == 'success' && steps.cache.outputs.hit-primary-key != 'true' && !startsWith(github.head_ref, 'renovate/')
+        uses: nix-community/cache-nix-action/save@v7
+        with:
+          primary-key: ${{ steps.cache.outputs.primary-key }}
+          # Drop everything that isn't reachable from a GC root
+          gc-max-store-size-linux: 0
