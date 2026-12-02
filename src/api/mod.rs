@@ -108,8 +108,7 @@ pub fn app() -> Router<crate::state::State> {
 ))))]
 async fn health() -> impl IntoResponse {
     (
-        // The same value as at the end of the body. A local build falls back to
-        // `git rev-parse HEAD`, whose trailing newline is not allowed in a header.
+        // build.rs falls back to `git rev-parse HEAD`, whose trailing newline a header cannot hold
         [("x-git-commit-sha", env!("COMMIT_HASH").trim())],
         format!(
             "Laskugeneraattori {} {}",

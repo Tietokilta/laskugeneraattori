@@ -19,8 +19,6 @@ async fn health() {
     response.assert_status(StatusCode::OK);
     let header = response.header("x-git-commit-sha");
     let header = header.to_str().unwrap();
-    // The deploy check compares the header with the commit it deployed, so it
-    // has to carry the whole value that ends the body, not a shortened one
     let body = response.text();
     assert_eq!(body.split(' ').next_back().unwrap().trim(), header);
 }
