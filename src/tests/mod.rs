@@ -17,4 +17,8 @@ async fn health() {
     let response = server.get("/health").await;
 
     response.assert_status(StatusCode::OK);
+    let header = response.header("x-git-commit-sha");
+    let header = header.to_str().unwrap();
+    let body = response.text();
+    assert_eq!(body.split(' ').next_back().unwrap().trim(), header);
 }

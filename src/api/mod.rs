@@ -2,6 +2,7 @@ use axum::{
     Router,
     extract::DefaultBodyLimit,
     http::{HeaderValue, Method, Request},
+    response::IntoResponse,
 };
 use std::sync::Arc;
 use std::time::Duration;
@@ -102,11 +103,17 @@ pub fn app() -> Router<crate::state::State> {
 }
 
 /// Checks the health of the service and returns build information
-#[utoipa::path(get, path = "/health", responses((status = 200, body = String)))]
-async fn health() -> String {
-    format!(
-        "Laskugeneraattori {} {}",
-        &env!("CARGO_PKG_VERSION"),
-        &env!("COMMIT_HASH")
+#[utoipa::path(get, path = "/health", responses((status = 200, body = String, headers(
+    ("x-git-commit-sha" = String, description = "Commit the running build was made from")
+))))]
+async fn health() -> impl IntoResponse {
+    (
+        // build.rs falls back to `git rev-parse HEAD`, whose trailing newline a header cannot hold
+        [("x-git-commit-sha", env!("COMMIT_HASH").trim())],
+        format!(
+            "Laskugeneraattori {} {}",
+            &env!("CARGO_PKG_VERSION"),
+            &env!("COMMIT_HASH")
+        ),
     )
 }
