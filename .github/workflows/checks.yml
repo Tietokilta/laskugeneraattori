@@ -1,14 +1,9 @@
 name: Checks
-# Runs the formatting and Nix checks and builds the Docker image on pull
-# requests. release.yml also calls it, so everything that ships from main has
-# passed the same checks first.
 on:
   pull_request:
   workflow_call:
 
-# A newer push to a pull request cancels its older run. When release.yml calls
-# this workflow, the group is unique to the calling run, so nothing is
-# cancelled or held back by another release run.
+# Runs called from release.yml get a unique group, so they are never cancelled.
 concurrency:
   group: checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -36,9 +31,8 @@ jobs:
         with:
           nix_conf: |
             max-jobs = auto
-      # The cache holds only the compiled Rust dependencies (see `.#deps`).
-      # Everything else is fetched from cache.nixos.org, which is faster than
-      # restoring it from the Actions cache.
+      # Only the Rust dependencies (.#deps) are cached; cache.nixos.org is
+      # faster for everything else.
       - name: Restore Nix store cache
         id: cache
         uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
@@ -54,14 +48,10 @@ jobs:
             .#checks.x86_64-linux.laskugeneraattori \
             .#checks.x86_64-linux.laskugeneraattori-clippy \
             .#checks.x86_64-linux.laskugeneraattori-test
-      # The image release.yml ships, so a change that breaks it fails here
-      # instead of on main. It reuses the binary built above.
       - name: Build Docker image
         run: nix build .#docker --no-link --print-build-logs
-      # The cache is restored everywhere but only saved by pushes to the
-      # default branch (this workflow is also called from release.yml there).
-      # Pull request cache entries are not shared with other pull requests and
-      # would only evict the default branch's.
+      # Saved only on main: pull request entries are not shared and would only
+      # evict main's.
       - name: Save Nix store cache
         if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.cache.outputs.hit-primary-key != 'true'
         uses: nix-community/cache-nix-action/save@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2

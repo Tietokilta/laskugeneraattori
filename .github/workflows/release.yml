@@ -1,14 +1,9 @@
 name: Release
-# Everything that ships from main: run checks.yml, then build and push the
-# Docker image and deploy it to Azure.
 on:
   push:
     branches: [main]
 
-# Runs queue instead of cancelling each other, so a newer push never stops a
-# push or deploy halfway. GitHub keeps at most one pending run per group: when
-# a third push arrives while one run is in progress and another is waiting,
-# the waiting run is replaced by the newer one, which ships its commits too.
+# Queue instead of cancelling, so a push or deploy never stops halfway.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -36,13 +31,11 @@ jobs:
         with:
           nix_conf: |
             max-jobs = auto
-      # Restores the Rust dependencies saved by the checks job; this job never saves.
       - name: Restore Nix store cache
         uses: nix-community/cache-nix-action/restore@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-
-      # Rebuilt from the same commit and flake.lock as the checks job.
       - name: Build Docker image
         run: cp "$(nix build .#docker --no-link --print-out-paths --print-build-logs)" image.tar.gz
       - name: Push image
@@ -57,7 +50,6 @@ jobs:
     name: Deploy to Azure
     needs: docker-push
     runs-on: ubuntu-latest
-    # One deploy to the app at a time, never cancelled halfway.
     concurrency:
       group: deploy-tikweb-invoice-generator-prod
       cancel-in-progress: false
@@ -76,15 +68,9 @@ jobs:
         with:
           app-name: tikweb-invoice-generator-prod
           images: ${{ env.image }}:sha-${{ github.sha }}
-      # webapps-deploy returns before App Service has switched to the new
-      # container. /health answers "Laskugeneraattori <version> <commit>", so
-      # wait up to 10 minutes until it reports this run's commit in 3
-      # consecutive responses 10 seconds apart. A failed request, an error
-      # status, an unexpected body or an older commit starts the count again,
-      # so a new container that answers once during the switch-over and then
-      # disappears, or an old one still answering, does not pass. This only
-      # samples what the public URL serves; it does not prove that every
-      # instance runs the new commit.
+      # webapps-deploy returns before App Service switches containers. Require
+      # 3 consecutive responses with this commit, so a container that answers
+      # once during the switch-over does not pass.
       - name: Wait for the new version to serve traffic
         env:
           HEALTH_URL: https://laskutus.tietokilta.fi/health
@@ -96,8 +82,7 @@ jobs:
           err_file=$(mktemp)
           deadline=$((SECONDS + 600))
           while [ "$SECONDS" -lt "$deadline" ]; do
-            # A new curl per request: no connection reuse and no cookies, so
-            # App Service's instance affinity cookie never pins the request.
+            # A new curl per request, so the affinity cookie never pins an instance.
             rc=0
             status=$(curl --silent --show-error --max-time 10 \
               --header 'Cache-Control: no-cache' \
