@@ -344,7 +344,7 @@ dependencies = [
  "axum",
  "axum-extra",
  "axum-serde",
- "axum_typed_multipart",
+ "axum_typed_multipart 0.16.8",
  "garde",
  "serde",
 ]
@@ -358,7 +358,28 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum",
- "axum_typed_multipart_macros",
+ "axum_typed_multipart_macros 0.16.8",
+ "bytes",
+ "chrono",
+ "futures-core",
+ "futures-util",
+ "rust_decimal",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "axum_typed_multipart"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5b17d41717e718fd1f973354ce9447f2406e5ac51781a7f745758e34c63e43"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "axum_typed_multipart_macros 0.17.0",
  "bytes",
  "chrono",
  "futures-core",
@@ -375,6 +396,20 @@ name = "axum_typed_multipart_macros"
 version = "0.16.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1918cc19524a7a614387c0d9e67223f4f249193197eff40eb6a95d3b038662bf"
+dependencies = [
+ "darling",
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+ "ubyte",
+]
+
+[[package]]
+name = "axum_typed_multipart_macros"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0fbbae315ceda6383fc2268384aa6555600c22c36c4e557f5a236ded183d2bb5"
 dependencies = [
  "darling",
  "heck",
@@ -2375,7 +2410,7 @@ dependencies = [
  "axum",
  "axum-test",
  "axum-valid",
- "axum_typed_multipart",
+ "axum_typed_multipart 0.17.0",
  "bank-barcode",
  "chrono",
  "clap",
