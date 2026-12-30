@@ -221,6 +221,7 @@ impl TryInto<PagedDocument> for Invoice {
             output,
             warnings: _,
         } = typst::compile(&w);
+        typst::comemo::evict(0);
 
         match output {
             Ok(template) => Ok(template),
@@ -320,6 +321,7 @@ impl DocumentBuilder {
             output,
             warnings: _,
         } = typst::compile(&w);
+        typst::comemo::evict(0);
 
         match output {
             Ok(template) => Ok((template, pdfs)),

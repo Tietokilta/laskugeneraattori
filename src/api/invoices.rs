@@ -238,7 +238,9 @@ pub async fn create(
         let (document, attached_pdfs) =
             DocumentBuilder::new(inner_data, attachments).build_with_pdfs()?;
 
-        let pdf = typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default()).unwrap();
+        let pdf = typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default());
+        typst::comemo::evict(0);
+        let pdf = pdf.unwrap();
 
         let mut pdfs = vec![pdf];
         pdfs.extend_from_slice(
